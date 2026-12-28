@@ -1309,6 +1309,12 @@ def getFilter(filter_id):
 @app.route("/deovr", methods=["GET", "POST"])
 def deovr():
     data = {}
+    # Verify what DeoVR actually sends here: per its documentation it should
+    # include login/password form fields even on "normal" (non-login) requests.
+    log.info(
+        f"/deovr: method={request.method} isLoggedIn={isLoggedIn()} "
+        f"form={'yes' if request.form else 'no'} fields={list(request.form.keys())}"
+    )
     if not isLoggedIn():
         if request.form:
             if request.form["login"] == auth["username"] and bcrypt.check_password_hash(
@@ -1370,11 +1376,36 @@ def deovr():
 
 @app.route("/deovr/<int:scene_id>", methods=["GET", "POST"])
 def show_post(scene_id):
+    # Verify what DeoVR actually sends on scene pages: per its documentation
+    # it should include login/password even for "normal" (non-login) requests.
+    log.info(
+        f"/deovr/{scene_id}: method={request.method} isLoggedIn={isLoggedIn()} "
+        f"form={'yes' if request.form else 'no'} fields={list(request.form.keys())}"
+    )
     if not isLoggedIn():
-        data = {}
-        data["authorized"] = "0"
-        data["scenes"] = [{"name": "Login required", "list": []}]
-        return jsonify(data)
+        if request.form:
+            log.info(
+                f"/deovr/{scene_id}: credentials received, "
+                f"login={request.form.get('login')!r} (password not logged)"
+            )
+            if request.form.get("login") == auth["username"] and bcrypt.check_password_hash(
+                auth["password"], request.form.get("password", "")
+            ):
+                # Remember the session so subsequent requests pass isLoggedIn()
+                session["username"] = auth["username"]
+                data = {}
+                data["authorized"] = "1"
+            else:
+                data = {}
+                data["authorized"] = "0"
+                data["scenes"] = [{"name": "Login required", "list": []}]
+                return jsonify(data)
+        else:
+            # No credentials in this request: keep the original behavior
+            data = {}
+            data["authorized"] = "0"
+            data["scenes"] = [{"name": "Login required", "list": []}]
+            return jsonify(data)
     
     s = cache["scenes"][scene_id]
 
