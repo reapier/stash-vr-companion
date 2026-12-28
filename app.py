@@ -20,6 +20,7 @@ from datetime import datetime
 from apscheduler.schedulers.background import BackgroundScheduler
 from urllib3.exceptions import InsecureRequestWarning
 from flask_bcrypt import Bcrypt
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 from PIL import Image
 from PIL import UnidentifiedImageError
@@ -31,6 +32,12 @@ log = logging.getLogger(__name__)
 logging.basicConfig(level=logging.INFO)
 
 app = Flask(__name__)
+# The k8s ingress / reverse proxy terminates TLS and forwards the request to
+# this app over plain http. Honor the X-Forwarded-* headers it sets so that
+# request.url_root (used to build the video_url / thumbnailUrl handed to
+# DeoVR & HereSphere clients) reflects the external https scheme instead of
+# the internal http one.
+app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 bcrypt = Bcrypt(app)
 
 # app.config['SERVER_NAME'] = 'http://deovr.home'
