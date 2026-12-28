@@ -1,1 +1,4 @@
 cache
+app.log
+.venv/
+__pycache__/
