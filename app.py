@@ -1313,7 +1313,8 @@ def deovr():
     # include login/password form fields even on "normal" (non-login) requests.
     log.info(
         f"/deovr: method={request.method} isLoggedIn={isLoggedIn()} "
-        f"form={'yes' if request.form else 'no'} fields={list(request.form.keys())}"
+        f"form={'yes' if request.form else 'no'} fields={list(request.form.keys())} "
+        f"userAgent={request.headers.get('User-Agent')!r}"
     )
     if not isLoggedIn():
         if request.form:
@@ -1380,7 +1381,8 @@ def show_post(scene_id):
     # it should include login/password even for "normal" (non-login) requests.
     log.info(
         f"/deovr/{scene_id}: method={request.method} isLoggedIn={isLoggedIn()} "
-        f"form={'yes' if request.form else 'no'} fields={list(request.form.keys())}"
+        f"form={'yes' if request.form else 'no'} fields={list(request.form.keys())} "
+        f"userAgent={request.headers.get('User-Agent')!r}"
     )
     if not isLoggedIn():
         if request.form:
