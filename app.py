@@ -576,8 +576,8 @@ findScene(id: $scene_id){
     audio_codec
     width
     height
-    framerate
-    bitrate
+    frame_rate
+    bit_rate
   }
   paths {
     screenshot
@@ -585,7 +585,6 @@ findScene(id: $scene_id){
     stream
     webp
     vtt
-    chapters_vtt
     sprite
     funscript
     interactive_heatmap
