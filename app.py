@@ -1316,12 +1316,12 @@ def deovr():
             ):
                 data["authorized"] = "1"
             else:
-                data["authorized"] = "-1"
+                data["authorized"] = "0"
                 data["scenes"] = [{"name": "Login required", "list": []}]
                 return jsonify(data)
 
         else:
-            data["authorized"] = "-1"
+            data["authorized"] = "0"
             data["scenes"] = [{"name": "Login required", "list": []}]
             return jsonify(data)
     else:
@@ -1372,7 +1372,7 @@ def deovr():
 def show_post(scene_id):
     if not isLoggedIn():
         data = {}
-        data["authorized"] = "-1"
+        data["authorized"] = "0"
         data["scenes"] = [{"name": "Login required", "list": []}]
         return jsonify(data)
     
