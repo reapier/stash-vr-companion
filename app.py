@@ -664,6 +664,30 @@ tags{
     return res
 
 
+def getSceneFresh(scene_id):
+    # Fetch the scene straight from Stash instead of using the cached copy:
+    # cached path values (e.g. paths.stream) can go stale or expire.
+    # Falls back to the cache if the fresh lookup fails.
+    try:
+        s = lookupScene(scene_id)
+    except Exception as e:
+        log.warning(
+            f"scene {scene_id}: fresh lookup failed ({e}), falling back to cache"
+        )
+        s = None
+    if s is None:
+        # No fresh data: use the cached scene (same behavior as before)
+        return cache["scenes"][scene_id]
+    # lookupScene returns 'files' but not the 'file' shortcut that
+    # get_scenes_F sets for cached scenes; mirror it here
+    s["file"] = s["files"][0]
+    # thumb/image are local proxy paths derived from the scene id and
+    # don't expire; point them at the same endpoints the cache uses
+    s["thumb"] = "/thumb/" + str(scene_id)
+    s["image"] = "/image/" + str(scene_id)
+    return s
+
+
 def updateScene(sceneData):
     query = """mutation sceneUpdate($input:SceneUpdateInput!) {
     sceneUpdate(input: $input) {
@@ -1409,7 +1433,9 @@ def show_post(scene_id):
             data["scenes"] = [{"name": "Login required", "list": []}]
             return jsonify(data)
     
-    s = cache["scenes"][scene_id]
+    # Fetch the scene fresh from Stash so path values (e.g. paths.stream)
+    # are current; getSceneFresh falls back to the cache on lookup failure
+    s = getSceneFresh(scene_id)
 
     scene = {}
     scene["id"] = s["id"]
