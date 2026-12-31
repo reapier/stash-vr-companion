@@ -11,4 +11,4 @@ COPY . /app
 WORKDIR /app
 
 #CMD [ "flask","run","--host=0.0.0.0"]
-CMD ["uwsgi","--http=:5000","--wsgi-file=app.py","--callable", "app","--enable-threads"]
+CMD ["uwsgi","--http=:5000","--wsgi-file=app.py","--callable", "app","--enable-threads","--buffer-size=65535"]
