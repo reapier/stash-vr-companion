@@ -55,6 +55,6 @@ docker stop stash-vr-companion
 docker rm stash-vr-companion
 docker volume create stash-vr-companion
 docker volume create stash-vr-companion-hsp
-docker pull ghcr.io/reapier/stash-vr-companion:v1.3
-docker run -d  --name=stash-vr-companion --restart=unless-stopped -v stash-vr-companion:/cache/ -v stash-vr-companion-hsp:/hsp/ -p 5000:5000 -e API_URL=http://192.168.0.22:9999/graphql ghcr.io/reapier/stash-vr-companion:v1.3
+docker pull ghcr.io/reapier/stash-vr-companion:v1.4
+docker run -d  --name=stash-vr-companion --restart=unless-stopped -v stash-vr-companion:/cache/ -v stash-vr-companion-hsp:/hsp/ -p 5000:5000 -e API_URL=http://192.168.0.22:9999/graphql ghcr.io/reapier/stash-vr-companion:v1.4
 ```
