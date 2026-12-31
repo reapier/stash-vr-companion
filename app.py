@@ -40,6 +40,9 @@ app = Flask(__name__)
 app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 bcrypt = Bcrypt(app)
 
+# Dev convenience: reload templates on change so edits show up without a restart
+app.config["TEMPLATES_AUTO_RELOAD"] = True
+
 # app.config['SERVER_NAME'] = 'http://deovr.home'
 app.config["GRAPHQL_API"] = os.getenv("API_URL", "http://localhost:9999/graphql")
 app.config["VERIFY_FLAG"] = not os.getenv("DISABLE_CERT_VERIFICATION", False)
@@ -1397,7 +1400,8 @@ def deovr():
                 #                r["thumbnailUrl"] = s["paths"]["screenshot"]
                 #            r["thumbnailUrl"] = request.url_root[:-1] +s["paths"]["screenshot"]
                 #                r["thumbnailUrl"] = request.url_root[:-1] +s["image"]
-                r["thumbnailUrl"] = request.url_root[:-1] + s["thumb"]
+                if s.get("thumb"):
+                    r["thumbnailUrl"] = request.url_root[:-1] + s["thumb"]
                 #            r["thumbnailUrl"] = '/image/' + s["id"]
                 r["video_url"] = request.url_root + "deovr/" + s["id"]
                 res.append(r)
@@ -1406,6 +1410,7 @@ def deovr():
 
 
 @app.route("/deovr/<int:scene_id>", methods=["GET", "POST"])
+@app.route("/deovr/<int:scene_id>.json", methods=["GET", "POST"])
 def show_post(scene_id):
     # Verify what DeoVR actually sends on scene pages: per its documentation
     # it should include login/password even for "normal" (non-login) requests.
@@ -1455,7 +1460,8 @@ def show_post(scene_id):
     #    scene["thumbnailUrl"] = '/image/' + s["id"]
     #    scene["thumbnailUrl"] = request.url_root +'image/'+  s["id"]
     #    scene["thumbnailUrl"] = request.url_root[:-1] +s["image"]
-    scene["thumbnailUrl"] = request.url_root[:-1] + s["thumb"]
+    if s.get("thumb"):
+        scene["thumbnailUrl"] = request.url_root[:-1] + s["thumb"]
     if "ApiKey" in headers:
         scene["videoPreview"] = s["paths"]["preview"] + "?apikey=" + headers["ApiKey"]
     else:
@@ -1470,60 +1476,7 @@ def show_post(scene_id):
     vs["size"] = s["file"]["size"]
     vs["url"] = s["paths"]["stream"]
 
-    vs_mpg_StandardHd = {}
-    vs_mpg_StandardHd["resolution"] = 720
-    vs_mpg_StandardHd["height"] = 720
-    vs_mpg_StandardHd["width"] = 1080
-    vs_mpg_StandardHd["url"] = s["paths"]["stream"] + ".mp4?resolution=STANDARD_HD"
-
-    vs_mpg_FullHd = {}
-    vs_mpg_FullHd["resolution"] = 1080
-    vs_mpg_FullHd["height"] = 1080
-    vs_mpg_FullHd["width"] = 1440
-    vs_mpg_FullHd["url"] = s["paths"]["stream"] + ".mp4?resolution=FULL_HD"
-
-    vs_mpg_QuadHd = {}
-    vs_mpg_QuadHd["resolution"] = 1440
-    vs_mpg_QuadHd["height"] = 1440
-    vs_mpg_QuadHd["width"] = 1920
-    vs_mpg_QuadHd["url"] = s["paths"]["stream"] + ".mp4?resolution=QUAD_HD"
-
-    vs_mpg_VrHd = {}
-    vs_mpg_VrHd["resolution"] = 1920
-    vs_mpg_VrHd["height"] = 1920
-    vs_mpg_VrHd["width"] = 2160
-    vs_mpg_VrHd["url"] = s["paths"]["stream"] + ".mp4?resolution=VR_HD"
-
-    vs_mpg_FourK = {}
-    vs_mpg_FourK["resolution"] = 2160
-    vs_mpg_FourK["height"] = 2160
-    vs_mpg_FourK["width"] = 2880
-    vs_mpg_FourK["url"] = s["paths"]["stream"] + ".mp4?resolution=FOUR_K"
-
-    wmshd = {}
-    wmshd["resolution"] = 720
-    wmshd["height"] = 1440
-    wmshd["width"] = 720
-    wmshd["url"] = s["paths"]["stream"] + ".webm?resolution=STANDARD_HD"
-
-    wmfhd = {}
-    wmfhd["resolution"] = 1080
-    wmfhd["height"] = 2160
-    wmfhd["width"] = 1080
-    wmfhd["url"] = s["paths"]["stream"] + ".webm?resolution=FULL_HD"
-
     scene["encodings"] = [
-        {
-            "name": "mp4",
-            "videoSources": [
-                vs_mpg_StandardHd,
-                vs_mpg_FullHd,
-                vs_mpg_QuadHd,
-                vs_mpg_VrHd,
-                vs_mpg_FourK,
-            ],
-        },
-        {"name": "webm", "videoSources": [wmshd, wmfhd]},
         {"name": "stream", "videoSources": [vs]},
     ]
 
@@ -2050,11 +2003,14 @@ def refreshCache():
                 #                cache['scenes'][index]["paths"]["screenshot"] = '/image/' + str(s['id'])
                 cache["scenes"][int(s["id"])]["image"] = "/image/" + str(s["id"])
 
-                with Image.open(BytesIO(r.content)) as im:
-                    im.thumbnail(thumbnail_size)
-                    rgb_im = im.convert("RGB")
-                    rgb_im.save(os.path.join(image_dir, s["id"] + ".thumbnail"), "JPEG")
-                    cache["scenes"][int(s["id"])]["thumb"] = "/thumb/" + str(s["id"])
+                try:
+                    with Image.open(BytesIO(r.content)) as im:
+                        im.thumbnail(thumbnail_size)
+                        rgb_im = im.convert("RGB")
+                        rgb_im.save(os.path.join(image_dir, s["id"] + ".thumbnail"), "JPEG")
+                        cache["scenes"][int(s["id"])]["thumb"] = "/thumb/" + str(s["id"])
+                except UnidentifiedImageError:
+                    log.error("unknown image format")
 
                 modified = True
         else:
@@ -2070,15 +2026,18 @@ def refreshCache():
                         f.write(r.content)
                         f.close()
 
-                        with Image.open(BytesIO(r.content)) as im:
-                            im.thumbnail(thumbnail_size)
-                            rgb_im = im.convert("RGB")
-                            rgb_im.save(
-                                os.path.join(image_dir, s["id"] + ".thumbnail"), "JPEG"
-                            )
-                            cache["scenes"][int(s["id"])]["thumb"] = "/thumb/" + str(
-                                s["id"]
-                            )
+                        try:
+                            with Image.open(BytesIO(r.content)) as im:
+                                im.thumbnail(thumbnail_size)
+                                rgb_im = im.convert("RGB")
+                                rgb_im.save(
+                                    os.path.join(image_dir, s["id"] + ".thumbnail"), "JPEG"
+                                )
+                                cache["scenes"][int(s["id"])]["thumb"] = "/thumb/" + str(
+                                    s["id"]
+                                )
+                        except UnidentifiedImageError:
+                            log.error("unknown image format")
 
                         modified = True
                     cache["scenes"][int(s["id"])]["image"] = "/image/" + str(s["id"])
@@ -2089,13 +2048,16 @@ def refreshCache():
                     if not os.path.exists(
                         os.path.join(image_dir, s["id"] + ".thumbnail")
                     ):
-                        with Image.open(os.path.join(image_dir, s["id"])) as im:
-                            im.thumbnail(thumbnail_size)
-                            rgb_im = im.convert("RGB")
-                            rgb_im.save(
-                                os.path.join(image_dir, s["id"] + ".thumbnail"), "JPEG"
-                            )
-                            cache["scenes"][s["id"]]["thumb"] = "/thumb/" + str(s["id"])
+                        try:
+                            with Image.open(os.path.join(image_dir, s["id"])) as im:
+                                im.thumbnail(thumbnail_size)
+                                rgb_im = im.convert("RGB")
+                                rgb_im.save(
+                                    os.path.join(image_dir, s["id"] + ".thumbnail"), "JPEG"
+                                )
+                                cache["scenes"][s["id"]]["thumb"] = "/thumb/" + str(s["id"])
+                        except UnidentifiedImageError:
+                            log.error("unknown image format")
                     else:
                         cache["scenes"][int(s["id"])]["thumb"] = "/thumb/" + str(
                             s["id"]
@@ -2587,7 +2549,8 @@ def heresphere_scene(scene_id):
 
     scene["description"] = s["details"]
     #    scene["thumbnailImage"] = request.url_root[:-1] +s["image"]
-    scene["thumbnailImage"] = request.url_root[:-1] + s["thumb"]
+    if s.get("thumb"):
+        scene["thumbnailImage"] = request.url_root[:-1] + s["thumb"]
     if "ApiKey" in headers:
         scene["thumbnailVideo"] = s["paths"]["preview"] + "?apikey=" + headers["ApiKey"]
     else:
@@ -2757,4 +2720,4 @@ sched.start()
 
 
 if __name__ == "__main__":
-    app.run(host="0.0.0.0")
+    app.run(host="0.0.0.0", debug=True)

@@ -53,14 +53,23 @@
   <div class="grid-item">
 
 <a href="/scene/{{ scene['id'] }}">
+    {% if scene["thumb"] %}
     <img src="{{ scene["thumb"] }}" width="200" height="150"/>
+    {% endif %}
     {%  if scene["interactive"] %}
             <br/>
+        {% if scene["heatmap"] %}
         <img src="{{ scene["heatmap"] }}" width="200" height="20" />
+        {% endif %}
     {% endif %}
     <p>{{ scene['title'] }}</p>
 
 </a>
+<br/>
+<a href="https://svr.toptee.win/deovr/{{ scene['id'] }}.json">deovr</a>
+<a href="deovr://https://svr.toptee.win/deovr/{{ scene['id'] }}.json">deovr://</a>
+<a href="deovr://{{ ('https://svr.toptee.win/deovr/' ~ scene['id'] ~ '.json') | urlencode }}">deovr:// (encoded)</a>
+
 
 
 </div>

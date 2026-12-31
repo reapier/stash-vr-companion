@@ -1,6 +1,10 @@
 Dockerfile
 .git
 .gitignore
+.env
+app.log
+.venv/
+__pycache__/
 build.sh
 run.sh
 cache/
